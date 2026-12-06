@@ -1,5 +1,5 @@
 use core::str;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
 use std::io::Read;
 use timer;
@@ -79,26 +79,157 @@ fn step1(lines: Vec<&str>) -> usize {
         }
     }
 
-    let mut edges: Vec<&str> = vec![];
-
-    for (key, value) in &graph {
-        if value.len() == 2 {
-            edges.push(key);
-        }
-    }
-
-    let mut paths: Vec<_> = vec![];
-    for edge in edges {
-        paths.push(find_path(&graph, edge));
-    }
+    let edges = graph.iter().filter(|(_, v)| v.len() == 2).map(&|(k, _)| k);
+    let paths: Vec<Vec<&str>> = edges.map(|e| find_path(&graph, e)).collect();
 
     find_common(&paths).parse().unwrap()
 }
 
-fn step2(lines: Vec<&str>) -> usize {
-    let mut answer = 0;
+fn bfs<'a>(
+    graph: &'a HashMap<&'a str, HashSet<&'a str>>,
+    start: &'a str,
+    end: &'a str,
+) -> Option<usize> {
+    if start == end {
+        return Some(0);
+    }
 
-    answer
+    let mut dist = HashMap::new();
+    let mut queue = VecDeque::new();
+
+    dist.insert(start, 0);
+    queue.push_back(start);
+
+    while let Some(curr) = queue.pop_front() {
+        let d = dist[curr];
+        if let Some(neighbors) = graph.get(curr) {
+            for &next in neighbors {
+                if !dist.contains_key(next) {
+                    let next_dist = d + 1;
+                    if next == end {
+                        return Some(next_dist);
+                    }
+                    dist.insert(next, next_dist);
+                    queue.push_back(next);
+                }
+            }
+        }
+    }
+
+    None
+}
+
+fn compute_all_possible_position(point: (isize, isize), dist: usize) -> Vec<(isize, isize)> {
+    let d: isize = dist as isize;
+    let mut positions = Vec::new();
+    for dx in -d..=d {
+        let rem = d - dx.abs();
+        if rem == 0 {
+            positions.push((point.0 + dx, point.1));
+        } else {
+            positions.push((point.0 + dx, point.1 - rem));
+            positions.push((point.0 + dx, point.1 + rem));
+        }
+    }
+    positions
+}
+
+fn find_common_position(lists: &[Vec<(isize, isize)>]) -> Vec<(isize, isize)> {
+    let mut count: HashMap<(isize, isize), usize> = HashMap::new();
+
+    for list in lists {
+        for el in list {
+            count.entry(*el).and_modify(|n| *n += 1).or_insert(1);
+        }
+    }
+
+    let &max_count = count.values().max().unwrap();
+
+    count
+        .into_iter()
+        .filter(|&(_, c)| c == max_count)
+        .map(|(pos, _)| pos)
+        .collect::<Vec<(isize, isize)>>()
+}
+
+fn manhattan_distance(a: (isize, isize), b: (isize, isize)) -> isize {
+    (a.0 - b.0).abs() + (a.1 - b.1).abs()
+}
+
+fn narrow(
+    current_candidates: &[(isize, isize)],
+    reference_positions: &[(isize, isize)],
+    dist: usize,
+) -> Vec<(isize, isize)> {
+    let target_dist = dist as isize;
+
+    current_candidates
+        .iter()
+        .copied()
+        .filter(|&pos| {
+            reference_positions
+                .iter()
+                .any(|&ref_pos| manhattan_distance(pos, ref_pos) == target_dist)
+        })
+        .collect()
+}
+
+fn find_possible_position(graph: &HashMap<&str, HashSet<&str>>, node: &str) -> Vec<(isize, isize)> {
+    let point_1 = (47, 30);
+    let point_2 = (29, 59);
+    let point_3 = (56, 35);
+
+    let d1: usize = bfs(&graph, "1", node).unwrap();
+    let d2 = bfs(&graph, "2", node).unwrap();
+    let d3 = bfs(&graph, "3", node).unwrap();
+
+    let pos = vec![
+        compute_all_possible_position(point_1, d1),
+        compute_all_possible_position(point_2, d2),
+        compute_all_possible_position(point_3, d3),
+    ];
+
+    find_common_position(&pos)
+}
+
+fn step2(lines: Vec<&str>) -> String {
+    let mut graph: HashMap<&str, HashSet<&str>> = HashMap::new();
+
+    for line in lines {
+        let (start, connections_str) = line.split_once("-").unwrap();
+        let connections: Vec<&str> = connections_str.split(",").collect();
+
+        graph
+            .entry(start)
+            .or_default()
+            .extend(connections.iter().copied());
+
+        for node in &connections {
+            graph.entry(node).or_default().extend([start]);
+        }
+    }
+
+    let edges = graph.iter().filter(|(_, v)| v.len() == 2).map(&|(k, _)| k);
+
+    let search = "2026";
+
+    let mut possible_positions = find_possible_position(&graph, search);
+
+    for edge in edges {
+        let r = narrow(
+            &possible_positions,
+            &find_possible_position(&graph, edge),
+            bfs(&graph, edge, search).unwrap(),
+        );
+
+        match r.len() {
+            0 => return "No match".to_string(),
+            1 => return format!("{},{}", r[0].0, r[0].1),
+            _ => possible_positions = r,
+        }
+    }
+
+    "No position".to_string()
 }
 
 fn main() {
@@ -163,3 +294,5 @@ mod tests {
         assert_eq!(result, 9);
     }
 }
+
+// Narrow: [(33, 41), (29, 37), (42, 50), (45, 53), (43, 51), (41, 49), (47, 55), (32, 40), (44, 52), (30, 38), (46, 54), (31, 39)]
