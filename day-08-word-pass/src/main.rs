@@ -28,14 +28,15 @@ fn step1(lines: Vec<&str>) -> String {
     seed[start - 1..start - 1 + length].to_string()
 }
 
-fn compute_len(len: u64, goal: u64) -> (u64, u64) {
-    let mut n = 1;
-    let mut _len = len;
-    while _len + n < goal {
-        _len += n;
-        n += 1;
+fn compute_step(len: u64, goal: u64) -> (u64, u64) {
+    let d = goal - len;
+
+    let mut n = (1 + (1 + 8 * d).isqrt()) / 2 as u64;
+    while (n * (n - 1)) / 2 >= d {
+        n -= 1
     }
 
+    let _len = len + (n * (n - 1)) / 2 as u64;
     (n, _len)
 }
 
@@ -48,33 +49,19 @@ fn step2(lines: Vec<&str>) -> String {
     let (_, start) = lines[1].split_once("start: ").unwrap();
     let (_, length) = lines[2].split_once("length: ").unwrap();
 
-    let mut seed = seed.to_string();
     let start: u64 = start.parse::<u64>().unwrap() + 100_000_000_000_000;
     let length: u64 = length.parse().unwrap();
     let initial_len = seed.len() as u64;
 
-    let (max_step, _) = compute_len(initial_len, start + length - 1);
-
-    let mut n = 1;
-    while seed.len() <= (max_step * 2) as usize {
-        let idx = n - 1;
-        let add: String = seed[idx..idx + n].chars().rev().collect();
-        seed.push_str(&add);
-
-        n += 1;
-    }
-
     let mut result = String::with_capacity(length as usize);
     let chars: Vec<char> = seed.chars().collect();
-    for pos in start..start + length {
-        if pos <= initial_len {
-            result.push(chars[(pos - 1) as usize] as char);
-        } else {
-            let (n, prev_len) = compute_len(initial_len, pos);
+    for mut pos in start..start + length {
+        while pos > initial_len {
+            let (n, prev_len) = compute_step(initial_len, pos);
             let idx_in_step = pos - prev_len - 1;
-            let source_idx = (2 * n - 2 - idx_in_step) as usize;
-            result.push(chars[source_idx] as char);
+            pos = 2 * n - 1 - idx_in_step;
         }
+        result.push(chars[(pos - 1) as usize]);
     }
 
     result
