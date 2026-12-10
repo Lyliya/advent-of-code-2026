@@ -1,0 +1,7 @@
+[package]
+name = "day-10-icy-expanse"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+timer = { path = "../timer" }
