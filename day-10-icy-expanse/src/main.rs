@@ -40,18 +40,13 @@ const DIRECTIONS: [(isize, isize); 4] = [
     Directions::DOWN,
 ];
 
-fn dijkstra(
-    grid: &Vec<Vec<char>>,
-    start: (usize, usize),
-    end: (usize, usize),
-) -> Option<(usize, Vec<(usize, usize)>)> {
+fn dijkstra(grid: &Vec<Vec<char>>, start: (usize, usize), end: (usize, usize)) -> Option<usize> {
     let mut heap = BinaryHeap::from([State {
         cost: 0,
         y: start.0,
         x: start.1,
     }]);
     let mut distances = HashMap::new();
-    let mut came_from: HashMap<(usize, usize), (usize, usize)> = HashMap::new();
     let y_max = grid.len() - 1;
     let x_max = grid[0].len() - 1;
 
@@ -65,19 +60,7 @@ fn dijkstra(
         }
 
         if (y, x) == end {
-            let mut stack = vec![((y, x))];
-            let mut path: Vec<(usize, usize)> = vec![];
-
-            while let Some(pos) = stack.pop() {
-                if let Some(prev) = came_from.get(&pos) {
-                    path.push(*prev);
-                    stack.push(*prev);
-                }
-            }
-
-            path.reverse();
-            path.push(end);
-            return Some((cost, path));
+            return Some(cost);
         }
 
         for dir in DIRECTIONS.into_iter() {
@@ -94,13 +77,8 @@ fn dijkstra(
                 let new_position = (new_y as usize, new_x as usize);
 
                 match distances.get(&(new_position)) {
-                    Some(&old) if new_cost > old => (),
-                    Some(&old) if new_cost == old => {
-                        came_from.entry(new_position).or_insert((y, x));
-                    }
+                    Some(&old) if new_cost >= old => (),
                     _ => {
-                        came_from.insert(new_position, (y, x));
-                        distances.insert(new_position, new_cost);
                         heap.push(State {
                             cost: new_cost,
                             y: new_position.0,
@@ -298,7 +276,7 @@ fn step1(lines: Vec<&str>) -> usize {
 
         for subgrid in subgrids {
             let (start, end) = find_start_end(&subgrid);
-            let (cost, _) = dijkstra(&subgrid.to_vec(), start, end).unwrap();
+            let cost = dijkstra(&subgrid.to_vec(), start, end).unwrap();
             grid_cost += cost;
         }
         answer *= grid_cost;
